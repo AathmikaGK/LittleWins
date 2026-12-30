@@ -4,9 +4,33 @@ A savings app that turns your transaction history into spending insights and sav
 
 **Best Pitch Award**, QUT AIML Society hackathon.
 
-![Dashboard](docs/screenshots/littlewins-dashboard.png)
+## Screenshots
 
-<img src="docs/screenshots/littlewins-login.png" alt="Sign-in screen" width="420">
+Screenshots use sample data.
+
+**Savings goals**
+
+![Savings goals](docs/screenshots/littlewins-dashboard.png)
+
+**After an AI analysis**
+
+![After an AI analysis](docs/screenshots/analysis.png)
+
+**Transactions**
+
+![Transactions](docs/screenshots/transactions.png)
+
+**Savings quests**
+
+![Savings quests](docs/screenshots/quests.png)
+
+**Sign in**
+
+![Sign in](docs/screenshots/littlewins-login.png)
+
+## Demo
+
+[Watch the short demo video](docs/screenshots/demo.mp4)
 
 ## Features
 
