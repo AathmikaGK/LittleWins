@@ -31,7 +31,9 @@ const config = {
 let supabaseFetch = fetch;
 if (!config.supabaseUrl) {
   const { openLocalDb } = await import("./db.js");
-  const dbPath = resolve(process.env.DB_PATH || join(root, "data", "littlewins.db"));
+  // Vercel only allows writes to /tmp, which is wiped between instances.
+  const defaultDb = process.env.VERCEL ? "/tmp/littlewins.db" : join(root, "data", "littlewins.db");
+  const dbPath = resolve(process.env.DB_PATH || defaultDb);
   supabaseFetch = openLocalDb(dbPath, config.transactionsTable);
   config.supabaseUrl = "http://local.db";
   config.supabaseAnonKey = config.supabaseServiceRoleKey = "local";
