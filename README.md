@@ -4,6 +4,12 @@ A savings app that turns your transaction history into spending insights and sav
 
 **Best Pitch Award**, QUT AIML Society hackathon.
 
+## Demo
+
+![Demo](docs/screenshots/demo.gif)
+
+[Download the video (MP4)](docs/screenshots/demo.mp4)
+
 ## Screenshots
 
 Screenshots use sample data.
@@ -27,12 +33,6 @@ Screenshots use sample data.
 **Sign in**
 
 ![Sign in](docs/screenshots/littlewins-login.png)
-
-## Demo
-
-![Demo](docs/screenshots/demo.gif)
-
-[Download the video (MP4)](docs/screenshots/demo.mp4)
 
 ## Features
 
