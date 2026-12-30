@@ -24,7 +24,10 @@ const config = {
   jwtSecret: cleanEnvValue(process.env.JWT_SECRET || "little-wins-dev-secret-change-me"),
   localUsersFile: resolve(join(root, cleanEnvValue(process.env.LOCAL_USERS_FILE || "local_users.json"))),
   openaiApiKey: process.env.OPENAI_API_KEY || "",
-  openaiModel: cleanEnvValue(process.env.OPENAI_MODEL || "gpt-4o-mini")
+  openaiModel: cleanEnvValue(process.env.OPENAI_MODEL || "gpt-4o-mini"),
+  // Temporary: when a Google key is set it is used instead of OpenAI.
+  googleApiKey: cleanEnvValue(process.env.GOOGLE_API_KEY || ""),
+  geminiModel: cleanEnvValue(process.env.GEMINI_MODEL || "gemini-3.5-flash-lite")
 };
 
 // Without Supabase settings, keep everything in a local SQLite file.
@@ -56,11 +59,11 @@ async function handleRequest(request, response) {
 
     if (url.pathname === "/api/config") {
       return sendJson(response, {
-        configured: Boolean(config.supabaseUrl && config.supabaseAnonKey && config.openaiApiKey),
+        configured: Boolean(config.supabaseUrl && config.supabaseAnonKey && (config.googleApiKey || config.openaiApiKey)),
         supabase: Boolean(config.supabaseUrl && config.supabaseAnonKey),
-        ai: Boolean(config.openaiApiKey),
-        provider: "openai",
-        model: config.openaiModel,
+        ai: Boolean(config.googleApiKey || config.openaiApiKey),
+        provider: config.googleApiKey ? "google" : "openai",
+        model: config.googleApiKey ? config.geminiModel : config.openaiModel,
         table: config.transactionsTable,
         questsTable: config.questsTable,
         maxTransactionsForAnalysis: config.maxTransactionsForAnalysis
@@ -454,19 +457,44 @@ function defaultGoalAllocations(goalAmounts) {
 }
 
 async function analyseTransactions(transactions, goals) {
-  if (!config.openaiApiKey) {
-    throw new Error("OPENAI_API_KEY is missing. Add it to .env before running AI analysis.");
+  if (!config.googleApiKey && !config.openaiApiKey) {
+    throw new Error("No AI key. Add GOOGLE_API_KEY or OPENAI_API_KEY to .env before running AI analysis.");
   }
 
   const transactionsForAnalysis = transactions.slice(0, Math.max(1, config.maxTransactionsForAnalysis));
-  const response = await requestOpenAIJson(transactionsForAnalysis, goals);
+  const request = config.googleApiKey ? requestGeminiJson : requestOpenAIJson;
+  const response = await request(transactionsForAnalysis, goals);
 
   if (!response.ok) {
-    throw new Error(`OpenAI analysis failed: ${response.status} ${await response.text()}`);
+    throw new Error(`AI analysis failed: ${response.status} ${await response.text()}`);
   }
 
   const payload = await response.json();
   return parseJsonFromModel(extractOpenAIText(payload));
+}
+
+async function requestGeminiJson(transactions, goals) {
+  return fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${config.googleApiKey}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      model: config.geminiModel,
+      messages: [
+        {
+          role: "system",
+          content: "You are a budgeting assistant for a mobile app named Little Wins. Speak directly to the user using supportive second-person language. Return only data that follows the provided JSON schema."
+        },
+        { role: "user", content: buildAnalysisPrompt(transactions, goals) }
+      ],
+      response_format: {
+        type: "json_schema",
+        json_schema: { name: "little_wins_spending_analysis", strict: true, schema: analysisSchema() }
+      }
+    })
+  });
 }
 
 async function requestOpenAIJson(transactions, goals) {
@@ -862,6 +890,7 @@ function parseJsonFromModel(text) {
 
 function extractOpenAIText(payload) {
   if (payload.output_text) return payload.output_text;
+  if (payload.choices?.[0]?.message?.content) return payload.choices[0].message.content;
 
   const content = payload.output
     ?.flatMap((item) => item.content || [])
