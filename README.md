@@ -1,57 +1,44 @@
 # Little Wins
-Contributers: Aathmika Gokula Krishna, Koko Mclaughlin, Fatima Rana, Anika Nagarajan
 
-Financial budgeting app designed to analyse the user's past transactions and create personalised savings goals/challenges.
+A savings app that turns your transaction history into spending insights and savings quests.
 
-## What It Does
+**Best Pitch Award**, QUT AIML Society hackathon.
 
-- Shows savings goals, daily quests, weekly quests, and a profile screen.
-- Fetches rows from the Supabase `transactions` table.
-- Sends the transaction details and savings goals to OpenAI for recurring spending analysis.
-- Asks OpenAI to categorize every individual transaction.
-- Writes the finalized transaction category back into the Supabase `category` column.
-- Saves generated daily and weekly quests to the Supabase `quest` table.
-- Lets users tick quest completion checkboxes, updating `completion` in Supabase.
-- Supports local sign up and login with JWT tokens.
-- Saves each user's dashboard goals in Supabase when `SUPABASE_SERVICE_ROLE_KEY` is set, with a local JSON fallback for laptop development.
+![Dashboard](docs/screenshots/littlewins-dashboard.png)
 
-## Setup
+<img src="docs/screenshots/littlewins-login.png" alt="Sign-in screen" width="420">
 
-1. Copy the placeholder environment file:
+## Features
 
-```bash
-cp .env.example .env
-```
+- Savings goals, plus daily and weekly quests
+- AI categorises each transaction and analyses recurring spending
+- Sign up and log in with JWT tokens
+- Data stored in Supabase, with a local file fallback for accounts
 
-2. Fill in the Supabase and OpenAI values in `.env`.
+## Built with
 
-3. Run the app:
+JavaScript, Node.js, Supabase, OpenAI API
+
+## Run locally
+
+Needs Node.js 20 or later. There are no packages to install.
 
 ```bash
-npm install
 npm run dev
 ```
 
-4. Open:
+Open http://localhost:3000. Sign-up and login work without any keys. For AI analysis, create a `.env` file with:
 
 ```text
-http://localhost:3000
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+OPENAI_API_KEY=
+JWT_SECRET=
 ```
 
-## OpenAI Notes
+Set `JWT_SECRET` to a long random value. Optional: `OPENAI_MODEL` (default `gpt-4o-mini`) and `MAX_TRANSACTIONS_FOR_ANALYSIS` (default 75).
 
-The app uses the OpenAI Responses API from the server only. Your API key is never sent to the browser.
+## Team
 
-The default model is:
-
-```text
-OPENAI_MODEL=gpt-4o-mini
-```
-
-To keep testing costs low, the server sends only the most recent configured number of transactions per analysis:
-
-```text
-MAX_TRANSACTIONS_FOR_ANALYSIS=75
-```
-
-Lower that number while tuning prompts if you want to spend less per click.
+Aathmika Gokula Krishna, Koko Mclaughlin, Fatima Rana, Anika Nagarajan
