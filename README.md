@@ -13,7 +13,7 @@ A savings app that turns your transaction history into spending insights and sav
 - Savings goals, plus daily and weekly quests
 - AI categorises each transaction and analyses recurring spending
 - Sign up and log in with JWT tokens
-- Data stored in Supabase, with a local file fallback for accounts
+- Data stored in Supabase, or in a local SQLite file when Supabase is not set up
 
 ## Built with
 
@@ -21,13 +21,13 @@ JavaScript, Node.js, Supabase, OpenAI API
 
 ## Run locally
 
-Needs Node.js 20 or later. There are no packages to install.
+Needs Node.js 22.13 or later. There are no packages to install.
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000. Sign-up and login work without any keys. For AI analysis, create a `.env` file with:
+Open http://localhost:3000. Without Supabase settings, data is saved to `data/littlewins.db` with sample transactions. Run `npm test` to check that it survives restarts. AI analysis needs `OPENAI_API_KEY`. To configure, create a `.env` file with:
 
 ```text
 SUPABASE_URL=

@@ -27,6 +27,16 @@ const config = {
   openaiModel: cleanEnvValue(process.env.OPENAI_MODEL || "gpt-4o-mini")
 };
 
+// Without Supabase settings, keep everything in a local SQLite file.
+let supabaseFetch = fetch;
+if (!config.supabaseUrl) {
+  const { openLocalDb } = await import("./db.js");
+  const dbPath = resolve(process.env.DB_PATH || join(root, "data", "littlewins.db"));
+  supabaseFetch = openLocalDb(dbPath, config.transactionsTable);
+  config.supabaseUrl = "http://local.db";
+  config.supabaseAnonKey = config.supabaseServiceRoleKey = "local";
+}
+
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -173,7 +183,9 @@ async function serveStatic(pathname, response) {
   const filePath = pathname === "/" ? "/index.html" : pathname;
   const fullPath = resolve(join(root, filePath));
 
-  if (!fullPath.startsWith(root)) {
+  // Never serve secrets or stored data.
+  const hidden = fullPath.slice(root.length).split(/[\\/]/).some((part) => part.startsWith(".") || part.toLowerCase() === "data");
+  if (!fullPath.startsWith(root) || hidden || fullPath === config.localUsersFile) {
     response.writeHead(403);
     response.end("Forbidden");
     return;
@@ -194,7 +206,7 @@ async function serveStatic(pathname, response) {
 async function fetchTransactions() {
   assertSupabaseConfig();
   const url = `${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.transactionsTable)}?select=*`;
-  const response = await fetch(url, {
+  const response = await supabaseFetch(url, {
     headers: supabaseHeaders()
   });
 
@@ -629,7 +641,7 @@ async function saveGeneratedQuests(analysis, authUserId) {
 
   if (!quests.length) return [];
 
-  const response = await fetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.questsTable)}`, {
+  const response = await supabaseFetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.questsTable)}`, {
     method: "POST",
     headers: {
       ...supabaseHeaders(),
@@ -677,7 +689,7 @@ async function updateQuestCompletion(id, completion, authUserId, options = {}) {
   assertSupabaseConfig();
   if (!id) throw new Error("Quest id is required.");
 
-  const existingResponse = await fetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.questsTable)}?id=eq.${encodeURIComponent(id)}&select=id,saving,completion`, {
+  const existingResponse = await supabaseFetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.questsTable)}?id=eq.${encodeURIComponent(id)}&select=id,saving,completion`, {
     headers: supabaseHeaders()
   });
 
@@ -691,7 +703,7 @@ async function updateQuestCompletion(id, completion, authUserId, options = {}) {
   const wasComplete = hasClientPreviousCompletion ? options.previousCompletion : Boolean(existingQuest?.completion);
   const saving = Number(options.saving ?? existingQuest?.saving ?? 0);
 
-  const response = await fetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.questsTable)}?id=eq.${encodeURIComponent(id)}`, {
+  const response = await supabaseFetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.questsTable)}?id=eq.${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: {
       ...supabaseHeaders(),
@@ -720,7 +732,7 @@ async function updateTransactionCategories(categorizedTransactions) {
     const id = encodeURIComponent(String(update.id));
     const body = JSON.stringify({ [config.transactionCategoryColumn]: update.category });
     const url = `${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.transactionsTable)}?${encodeURIComponent(config.transactionIdColumn)}=eq.${id}`;
-    const response = await fetch(url, {
+    const response = await supabaseFetch(url, {
       method: "PATCH",
       headers,
       body
@@ -921,7 +933,7 @@ function useSupabaseUserStore() {
 
 async function readSupabaseUsersDb() {
   assertSupabaseConfig();
-  const response = await fetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.usersTable)}?select=*`, {
+  const response = await supabaseFetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.usersTable)}?select=*`, {
     headers: supabaseHeaders()
   });
 
@@ -946,7 +958,7 @@ async function upsertSupabaseUser(user) {
   assertSupabaseConfig();
 
   const normalizedUser = normalizeStoredUser(user);
-  const response = await fetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.usersTable)}?on_conflict=${encodeURIComponent(config.userIdColumn)}`, {
+  const response = await supabaseFetch(`${config.supabaseUrl}/rest/v1/${encodeURIComponent(config.usersTable)}?on_conflict=${encodeURIComponent(config.userIdColumn)}`, {
     method: "POST",
     headers: {
       ...supabaseHeaders(),
@@ -962,6 +974,7 @@ async function upsertSupabaseUser(user) {
       savings_goal_name: normalizedUser.savings_goal_name,
       savings_goal_amount: normalizedUser.savings_goal_amount,
       savings_goal_saved: normalizedUser.savings_goal_saved,
+      ...(supabaseFetch !== fetch && { savings_goal_allocation: normalizedUser.savings_goal_allocation }),
       Total_saved_littlewins: normalizedUser.Total_saved_littlewins,
       created_at: normalizedUser.created_at,
       updated_at: normalizedUser.updated_at
